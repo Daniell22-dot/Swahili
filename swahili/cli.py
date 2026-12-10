@@ -38,11 +38,14 @@ Kusaidia / help
   orodha, kamusi             wrap values: orodha(1, 2, 3)
   pamoja ...                 print many lines at once
   ondoka                     exit
+  restart                    restart the REPL
+  hesabu                     use Hesabu Hisabati module
 """
 
 ALIASES = {
     "kusaidia": "help", "msaada": "clear", "ondoa": "exit", "kutoka": "exit",
     "clear": "clear", "exit": "exit", "help": "help", "quit": "exit",
+    "restart": "repl_restart", "hesabu": "use_hesabu"
 }
 
 
@@ -214,6 +217,16 @@ def repl_loop(interpreter: Interpreter, env: Environment, quiet: bool = False) -
                 return True
             if action == "exit":
                 raise SystemExit(0)
+            if action == "repl_restart":
+                raise SystemExit(0)
+            if action == "use_hesabu":
+                try:
+                    from ..library import builtins as kitabu
+                    kitabu.install(env)
+                    print("Hesabu module installed. Use 'hesabu.pi' etc.")
+                except Exception as exc:
+                    sys.stderr.write(f"Kosa: {display(exc)}\n")
+                return True
         try:
             interpreter.run_source(source, "<mazungumzo>")
         except KiswahiliError as exc:
@@ -269,6 +282,21 @@ def _balanced(source: str) -> bool:
         elif ch in ")]}":
             depth -= 1
     return depth <= 0 and not in_string
+
+
+def repl_restart(interpreter: Interpreter, env: Environment) -> None:
+    """Restart the REPL by raising SystemExit and letting the caller re-create."""
+    raise SystemExit(0)
+
+
+def use_hesabu(interpreter: Interpreter, env: Environment) -> None:
+    """Quick access to the Hesabu Hisabati module."""
+    try:
+        from ..library import builtins as kitabu
+        kitabu.install(env)
+        print("Hesabu module installed. Use 'hesabu.pi' etc.")
+    except Exception as exc:
+        sys.stderr.write(f"Kosa: {display(exc)}\n")
 
 
 def compile_main(argv: list[str] | None = None) -> int:
