@@ -605,6 +605,15 @@ class Interpreter:
             if name in ("orodha", "kamusi", "hakuna"):
                 raise self._oops(node, f"Mwanafunzi hana '{name}'",
                                  f"Instance has no '{name}'")
+            # String methods
+            if isinstance(holder.cls, SwahiliClass) and \
+                    holder.cls.name == "maneno" and name in ("length", "to_upper", "to_lower"):
+                if name == "length":
+                    return len(holder.fields.get("value", ""))
+                if name == "to_upper":
+                    return holder.fields.get("value", "").upper()
+                if name == "to_lower":
+                    return holder.fields.get("value", "").lower()
             try:
                 return kitabu.get_member(self, dict(holder.fields), name)
             except TypeError as exc:
@@ -859,6 +868,16 @@ class Interpreter:
             return float(value)
         if hint == "orodha" and actual == "kipeano":
             return list(value)
+        if hint == "namba" and actual == "maneno" and _num(value):
+            return int(value)
+        if hint == "desimali" and actual == "maneno" and _num(value):
+            return float(value)
+        if hint == "maneno" and actual == "namba":
+            return str(value)
+        if hint == "hali" and actual == "namba":
+            return bool(value != 0)
+        if hint == "hali" and actual == "desimali":
+            return float(value) != 0
         raise self._oops(
             node,
             f"Thamani hii ni {actual}, lakini ulitaka {hint}",
