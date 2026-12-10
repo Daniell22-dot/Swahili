@@ -190,9 +190,8 @@ darasa Mwalimu {
         rudia mwenyewe.jina + " fundisha " + mwenyewe.somo
     }
 }
-
-m = tengeneza Mwalimu("Bi Juma", "matematika")
-andika m.wasilisha()
+```
+ Classes define types with fields and methods. The constructor method shares the class name. Use `mwenyewe` to reference the current instance from within methods.
 ```
 
 - Fields are listed by name in the class body.

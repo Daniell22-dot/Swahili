@@ -62,12 +62,13 @@ class Kosa(KiswahiliError):
     """
 
     def __init__(self, kind: str, swahili: str, english: str, source: str,
-                 index: int, hint: str = ""):
+                 index: int, hint: str = "", caret: str = ""):
         line, column = _line_of(source, index)
         self.kind = kind
         self.hint = hint
         self.source = source
         self.index = index
+        self.caret = caret
         super().__init__(swahili, english, line, column)
 
     def _caret_line(self) -> tuple[str, str]:
@@ -77,7 +78,7 @@ class Kosa(KiswahiliError):
         text = lines[self.line - 1]
         stripped = text.lstrip()
         indent = len(text) - len(stripped)
-        pointer = " " * max(0, indent + self.column - 1) + "^"
+        pointer = self.caret or (" " * max(0, indent + self.column - 1) + "^")
         return text, pointer
 
     def render(self) -> str:

@@ -38,11 +38,15 @@ Kusaidia / help
   orodha, kamusi             wrap values: orodha(1, 2, 3)
   pamoja ...                 print many lines at once
   ondoka                     exit
+  restart                    restart the REPL
+  hesabu                     use Hesabu Hisabati module
+  debug                      show current environment state
 """
 
 ALIASES = {
     "kusaidia": "help", "msaada": "clear", "ondoa": "exit", "kutoka": "exit",
     "clear": "clear", "exit": "exit", "help": "help", "quit": "exit",
+    "restart": "repl_restart", "hesabu": "use_hesabu", "debug": "repl_debug"
 }
 
 
@@ -90,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="cap printed output at N characters")
     parser.add_argument("--max-seconds", type=float, default=None, metavar="S",
                         help="abort after S seconds of wall-clock time")
+    parser.add_argument("--list-modules", action="store_true",
+                        help="list all available built-in modules and their functions")
     parser.add_argument("-h", "--help", action="help", help=__doc__)
     args = parser.parse_args(argv)
 
@@ -107,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
         limits["max_output"] = args.max_output
     if args.max_seconds is not None:
         limits["max_seconds"] = args.max_seconds
+    if args.list_modules:
+        interp = Interpreter()
+        print(interp.list_modules())
+        return 0
 
     def make_engine(engine_cls, paths: list[str] | None = None):
         options = dict(limits)
@@ -214,6 +224,16 @@ def repl_loop(interpreter: Interpreter, env: Environment, quiet: bool = False) -
                 return True
             if action == "exit":
                 raise SystemExit(0)
+            if action == "repl_restart":
+                raise SystemExit(0)
+            if action == "use_hesabu":
+                try:
+                    from ..library import builtins as kitabu
+                    kitabu.install(env)
+                    print("Hesabu module installed. Use 'hesabu.pi' etc.")
+                except Exception as exc:
+                    sys.stderr.write(f"Kosa: {display(exc)}\n")
+                return True
         try:
             interpreter.run_source(source, "<mazungumzo>")
         except KiswahiliError as exc:
@@ -269,6 +289,38 @@ def _balanced(source: str) -> bool:
         elif ch in ")]}":
             depth -= 1
     return depth <= 0 and not in_string
+
+
+def repl_debug(interpreter: Interpreter, env: Environment) -> None:
+    """Show current environment state for debugging."""
+    print("=== MAZINGIRA YA ENVIRONMENT ===")
+    all_vars = env.all_names()
+    for name in sorted(all_vars)[:20]:
+        try:
+            val = env.get(name)
+            print(f"  {name}: {type_name(val)} = {display(val)[:50]}")
+        except Exception as e:
+            print(f"  {name}: <error: {e}>")
+    if len(all_vars) > 20:
+        print(f"  ... and {len(all_vars) - 20} more variables")
+    print("=== mwisho ===")
+
+
+
+
+def repl_restart(interpreter: Interpreter, env: Environment) -> None:
+    """Restart the REPL by raising SystemExit and letting the caller re-create."""
+    raise SystemExit(0)
+
+
+def use_hesabu(interpreter: Interpreter, env: Environment) -> None:
+    """Quick access to the Hesabu Hisabati module."""
+    try:
+        from ..library import builtins as kitabu
+        kitabu.install(env)
+        print("Hesabu module installed. Use 'hesabu.pi' etc.")
+    except Exception as exc:
+        sys.stderr.write(f"Kosa: {display(exc)}\n")
 
 
 def compile_main(argv: list[str] | None = None) -> int:

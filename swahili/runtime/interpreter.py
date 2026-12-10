@@ -428,7 +428,8 @@ class Interpreter:
             hint = f"Ulikuwa unaima '{close}'?" if close else \
                 "Je, umeandika jina hili mwanzo?"
             raise self._oops(node, f"Hamna jina la '{node.ident}'",
-                             f"No such name: '{node.ident}'", hint)
+                             f"No such name: '{node.ident}'",
+                             f"Je, umeandika jina hili mwanzo? " + (f"Ulikuwa unaima '{close}'" if close else ""))
 
     def _eval_lambda(self, node: ast.Lambda, env: Environment) -> Any:
         return SwahiliFunction("<kazi>", node.params, node.body, env)
@@ -489,12 +490,16 @@ class Interpreter:
             if op == ">=":
                 return left >= right
         except TypeError as exc:
+            left_type = type_name(left)
+            right_type = type_name(right)
             raise self._oops(
                 node,
-                f"Hawezi kulinganisha {type_name(left)} na {type_name(right)}",
-                f"Cannot compare {type_name(left)} with {type_name(right)}") from None
+                f"Hawezi kulinganisha {left_type} na {right_type}",
+                f"Cannot compare {left_type} with {right_type}",
+                f"Je, unaweza kulinganisha hili kama namba? (fuatilieni '==' kwa namba fulani)")
         raise self._oops(node, "Linganisho lisilojulikana: " + op,
-                         "Unknown comparison: " + op)
+                         "Unknown comparison: " + op,
+                         f"Linganisho sahihi ni: '==' (sama), '!=' (hali), '<', '<=', '>', '>='")
 
     def _eval_binary(self, node: ast.Binary, env) -> Any:
         left = self.evaluate(node.left, env)
@@ -527,19 +532,24 @@ class Interpreter:
                     node,
                     "Namba inayotokana na ** ni kubwa mno",
                     f"Result of ** is too large (exponent {right}, "
-                    f"{bits} bits)")
+                    f"{bits} bits)",
+                    f"Jaribu kipeano kidogo au desimali kidogo: **(2, 10) au **(10, 2)")
         try:
             return _apply_binary(op, left, right)
         except TypeError as exc:
+            left_type = type_name(left)
+            right_type = type_name(right)
             raise self._oops(
                 node,
                 f"Operesheni '{op}' haiwezi kutumika kwa "
-                f"{type_name(left)} na {type_name(right)}: {exc}",
+                f"{left_type} na {right_type}: {exc}",
                 f"Operator '{op}' cannot be applied to "
-                f"{type_name(left)} and {type_name(right)}: {exc}") from None
+                f"{left_type} and {right_type}: {exc}",
+                f"Operesheni sahihi: '+' kwa namba/maneno/orodha, '-', '*', '/', '//', '%'")
         except ZeroDivisionError:
             raise self._oops(node, "Ugawanyaji wa sifuri haiwezekani",
-                             "Division by zero") from None
+                             "Division by zero",
+                             "Jaribu desimali au namba kubwa kuliko sifuri")
 
     def _eval_ternary(self, node: ast.Ternary, env) -> Any:
         if is_truthy(self.evaluate(node.test, env)):
@@ -595,6 +605,15 @@ class Interpreter:
             if name in ("orodha", "kamusi", "hakuna"):
                 raise self._oops(node, f"Mwanafunzi hana '{name}'",
                                  f"Instance has no '{name}'")
+            # String methods
+            if isinstance(holder.cls, SwahiliClass) and \
+                    holder.cls.name == "maneno" and name in ("length", "to_upper", "to_lower"):
+                if name == "length":
+                    return len(holder.fields.get("value", ""))
+                if name == "to_upper":
+                    return holder.fields.get("value", "").upper()
+                if name == "to_lower":
+                    return holder.fields.get("value", "").lower()
             try:
                 return kitabu.get_member(self, dict(holder.fields), name)
             except TypeError as exc:
@@ -774,12 +793,21 @@ class Interpreter:
             return self.modules[name]
 
         if name in self.denied_modules:
+            reasons: list[str] = []
+            if "mfumo" in self.denied_modules:
+                reasons.append("`mfumo` (amani ya mfumo)")
+            if "faili" in self.denied_modules:
+                reasons.append("`faili` (faili za faili)")
+            if "seva" in self.denied_modules:
+                reasons.append("`seva` (seva module)")
+            reason_text = ", ".join(reasons) or "module hii"
             raise self._oops(
                 node,
                 f"Moduli '{name}' imezuiwa katika hali ya sandbox",
                 f"Module '{name}' is blocked in sandbox mode",
-                "Ondoa `--sandbox` ikiwa unaamini programu hii. / "
-                "Remove `--sandbox` if you trust this program.")
+                f"Hali ya sandbox: {reason_text} himekamilika kwa amani. "
+                f"Ondoa `--sandbox` ikiwa unaamini programu hii. / "
+                f"Remove `--sandbox` if you trust this program.")
 
         # Built-in modules win over local files so that a stray or hostile
         # `NAME.kisw` cannot shadow a trusted standard module. Local modules
@@ -800,12 +828,29 @@ class Interpreter:
             self.modules[name] = module
             return module
 
+        # Improved error with search paths and suggestions
+        search_text = ', '.join(self.search_paths) or 'script folder'
         raise self._oops(
             node,
             f"Hakuna moduli jina la '{name}'",
             f"No module named '{name}'",
-            f" searching: {', '.join(self.search_paths) or 'script folder'}"
-            f" and {spec}")
+            f" searching: {search_text} and {spec}\n"
+            f"Mawazo: - Usimarakite jina salimu '.kisw'\n"
+            f"       - Taja `python -m swahili --path DIR programu.kisw`\n"
+            f"       - Moduli za kimweteyo mara nyingi: hesabu, orodha_kazi, "
+            f"maneno_kazi, kansa, siri, wakati, mfumo, faili")
+
+    def list_modules(self) -> str:
+        """Return a string listing all available built-in modules and their contents."""
+        from ..library import modules as stdlib
+        lines = ["Mawazo ya moduli za kimweteyo:"]
+        for name, factory in stdlib.MODULES.items():
+            members = factory(self)
+            line = f"  {name}:"
+            for key in sorted(members.keys()):
+                line += f" {key}"
+            lines.append(line)
+        return "\n".join(lines)
 
     def _exec_in_module(self, program: ast.Program, env: Environment) -> None:
         self._exec_program(program, env)
@@ -826,12 +871,14 @@ class Interpreter:
 
     def _oops(self, node, swahili: str, english: str = "", hint: str = "") -> Kosa:
         line = getattr(node, "line", 0)
+        column = getattr(node, "column", 0)
         if self.frames and line:
             filename, source = self.frames[-1]
             index = _index_of_line(source, line)
+            caret = " " * max(0, index - 1) + "^"
             return Kosa("Kisimuwili / Runtime", swahili, english or swahili,
-                        source, index, hint)
-        return RuntimeErr(swahili, english or swahili, line=line)
+                        source, index, hint, caret=caret)
+        return RuntimeErr(swahili, english or swahili, line=line, column=column)
 
     def _coerce(self, node, value: Any, hint: str) -> Any:
         actual = type_name(value)
@@ -843,11 +890,22 @@ class Interpreter:
             return float(value)
         if hint == "orodha" and actual == "kipeano":
             return list(value)
+        if hint == "namba" and actual == "maneno" and _num(value):
+            return int(value)
+        if hint == "desimali" and actual == "maneno" and _num(value):
+            return float(value)
+        if hint == "maneno" and actual == "namba":
+            return str(value)
+        if hint == "hali" and actual == "namba":
+            return bool(value != 0)
+        if hint == "hali" and actual == "desimali":
+            return float(value) != 0
         raise self._oops(
             node,
             f"Thamani hii ni {actual}, lakini ulitaka {hint}",
             f"This value is {actual}, but you asked for {hint}",
-            _TYPE_HINTS.get(hint, ""))
+            _TYPE_HINTS.get(hint, "")
+            + (f"\nMfano: {_TYPE_HINTS.get(hint, '')} au `namba(1.5)` kwa desimali"))
 
 
 _TYPE_HINTS = {
