@@ -793,12 +793,21 @@ class Interpreter:
             return self.modules[name]
 
         if name in self.denied_modules:
+            reasons: list[str] = []
+            if "mfumo" in self.denied_modules:
+                reasons.append("`mfumo` (amani ya mfumo)")
+            if "faili" in self.denied_modules:
+                reasons.append("`faili` (faili za faili)")
+            if "seva" in self.denied_modules:
+                reasons.append("`seva` (seva module)")
+            reason_text = ", ".join(reasons) or "module hii"
             raise self._oops(
                 node,
                 f"Moduli '{name}' imezuiwa katika hali ya sandbox",
                 f"Module '{name}' is blocked in sandbox mode",
-                "Ondoa `--sandbox` ikiwa unaamini programu hii. / "
-                "Remove `--sandbox` if you trust this program.")
+                f"Hali ya sandbox: {reason_text} himekamilika kwa amani. "
+                f"Ondoa `--sandbox` ikiwa unaamini programu hii. / "
+                f"Remove `--sandbox` if you trust this program.")
 
         # Built-in modules win over local files so that a stray or hostile
         # `NAME.kisw` cannot shadow a trusted standard module. Local modules
@@ -826,9 +835,10 @@ class Interpreter:
             f"Hakuna moduli jina la '{name}'",
             f"No module named '{name}'",
             f" searching: {search_text} and {spec}\n"
-            f"Mawazo: - Usimarakate jina salimu '.kisw'\n"
+            f"Mawazo: - Usimarakite jina salimu '.kisw'\n"
             f"       - Taja `python -m swahili --path DIR programu.kisw`\n"
-            f"       - Moduli za kimweteyo mara nyingi: hesabu, orodha_kazi, maneno_kazi, kansa, siri, wakati, mfumo, faili")
+            f"       - Moduli za kimweteyo mara nyingi: hesabu, orodha_kazi, "
+            f"maneno_kazi, kansa, siri, wakati, mfumo, faili")
 
     def _exec_in_module(self, program: ast.Program, env: Environment) -> None:
         self._exec_program(program, env)
