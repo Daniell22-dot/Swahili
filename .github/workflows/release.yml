@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-hours: 2
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install build tools
+        run: |
+          cd D:\Swahili
+          python -m pip install --upgrade build twine
+
+      - name: Build package
+        run: |
+          cd D:\Swahili
+          python -m build
+
+      - name: Show build artifacts
+        run: |
+          ls -la D:\Swahili\dist\
+
+      - name: Publish to PyPI
+        env:
+          PYPI_API_TOKEN: ${{ secrets.PYPI_TOKEN }}
+        run: |
+          cd D:\Swahili
+          twine upload dist/* \
+            --username __token__ \
+            --password $PYPI_API_TOKEN

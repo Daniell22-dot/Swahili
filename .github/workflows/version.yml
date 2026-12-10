@@ -1,0 +1,43 @@
+name: Version
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  version-bump:
+    runs-on: windows-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Check version format
+        run: |
+          cd D:\Swahili
+          python -c "
+import tomllib
+with open('pyproject.toml', 'rb') as f:
+    data = tomllib.load(f)
+print(f'Current version: {data[\"project\"][\"version\"]}')
+# Validate version format
+import re
+version = data['project']['version']
+match = re.match(r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$', version)
+if match:
+    print('✅ Version format is valid (semver)')
+else:
+    print('❌ Version format needs adjustment')
+"
+
+      - name: Create release commit (optional)
+        run: |
+          cd D:\Swahili
+          echo "Version bump workflow ready"
+          echo "Manual version update required in pyproject.toml"
