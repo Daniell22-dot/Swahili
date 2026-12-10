@@ -840,6 +840,18 @@ class Interpreter:
             f"       - Moduli za kimweteyo mara nyingi: hesabu, orodha_kazi, "
             f"maneno_kazi, kansa, siri, wakati, mfumo, faili")
 
+    def list_modules(self) -> str:
+        """Return a string listing all available built-in modules and their contents."""
+        from ..library import modules as stdlib
+        lines = ["Mawazo ya moduli za kimweteyo:"]
+        for name, factory in stdlib.MODULES.items():
+            members = factory(self)
+            line = f"  {name}:"
+            for key in sorted(members.keys()):
+                line += f" {key}"
+            lines.append(line)
+        return "\n".join(lines)
+
     def _exec_in_module(self, program: ast.Program, env: Environment) -> None:
         self._exec_program(program, env)
 

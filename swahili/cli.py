@@ -93,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="cap printed output at N characters")
     parser.add_argument("--max-seconds", type=float, default=None, metavar="S",
                         help="abort after S seconds of wall-clock time")
+    parser.add_argument("--list-modules", action="store_true",
+                        help="list all available built-in modules and their functions")
     parser.add_argument("-h", "--help", action="help", help=__doc__)
     args = parser.parse_args(argv)
 
@@ -110,6 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         limits["max_output"] = args.max_output
     if args.max_seconds is not None:
         limits["max_seconds"] = args.max_seconds
+    if args.list_modules:
+        interp = Interpreter()
+        print(interp.list_modules())
+        return 0
 
     def make_engine(engine_cls, paths: list[str] | None = None):
         options = dict(limits)
