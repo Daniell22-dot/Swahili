@@ -40,12 +40,13 @@ Kusaidia / help
   ondoka                     exit
   restart                    restart the REPL
   hesabu                     use Hesabu Hisabati module
+  debug                      show current environment state
 """
 
 ALIASES = {
     "kusaidia": "help", "msaada": "clear", "ondoa": "exit", "kutoka": "exit",
     "clear": "clear", "exit": "exit", "help": "help", "quit": "exit",
-    "restart": "repl_restart", "hesabu": "use_hesabu"
+    "restart": "repl_restart", "hesabu": "use_hesabu", "debug": "repl_debug"
 }
 
 
@@ -288,6 +289,23 @@ def _balanced(source: str) -> bool:
         elif ch in ")]}":
             depth -= 1
     return depth <= 0 and not in_string
+
+
+def repl_debug(interpreter: Interpreter, env: Environment) -> None:
+    """Show current environment state for debugging."""
+    print("=== MAZINGIRA YA ENVIRONMENT ===")
+    all_vars = env.all_names()
+    for name in sorted(all_vars)[:20]:
+        try:
+            val = env.get(name)
+            print(f"  {name}: {type_name(val)} = {display(val)[:50]}")
+        except Exception as e:
+            print(f"  {name}: <error: {e}>")
+    if len(all_vars) > 20:
+        print(f"  ... and {len(all_vars) - 20} more variables")
+    print("=== mwisho ===")
+
+
 
 
 def repl_restart(interpreter: Interpreter, env: Environment) -> None:
